@@ -223,4 +223,5 @@ for f,x,width in [(1,.1,6.6),(44,.24,6.55),(72,-.12,6.75),(97,-.29,6.08),(120,-.
     key(cam.data,f,ortho_scale=width)
 
 s.frame_set(1)
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'Little Dipper.blend'),compress=True)
+if __name__ == "__main__":
+    bpy.ops.wm.save_as_mainfile(filepath=str(root/'Little Dipper.blend'),compress=True)
