@@ -1,0 +1,4 @@
+/frames/
+*.blend[0-9]*
+*.wav
+__pycache__/
