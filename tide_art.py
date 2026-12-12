@@ -17,8 +17,59 @@ def place(name, data, parent, xyz=(0, 0, 0), rot=(0, 0, 0)):
     return obj
 
 
-def clay(mat, grain=85, depth=.008, variation=.16):
-    """Dapple the pigment and press a finer grain into the same surface."""
+def noise(mat, scale, detail, vector=None):
+    node = mat.node_tree.nodes.new('ShaderNodeTexNoise')
+    node.inputs['Scale'].default_value = scale
+    node.inputs['Detail'].default_value = detail
+    if vector is not None:
+        mat.node_tree.links.new(vector, node.inputs['Vector'])
+    return node.outputs['Fac']
+
+
+def relief(mat, height, distance, strength, normal=None):
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Distance'].default_value = distance
+    bump.inputs['Strength'].default_value = strength
+    links.new(height, bump.inputs['Height'])
+    if normal is not None:
+        links.new(normal, bump.inputs['Normal'])
+    return bump.outputs[0]
+
+
+def thumbprints(mat, scale, normal):
+    """Press short, uneven arcs into the wax. Keep them fixed to the puppet."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+
+    def scalar(op, a, b=0):
+        n = nodes.new('ShaderNodeMath')
+        n.operation = op
+        links.new(a, n.inputs[0])
+        if isinstance(b, (float, int)):
+            n.inputs[1].default_value = b
+        else:
+            links.new(b, n.inputs[1])
+        return n.outputs[0]
+
+    # The distance to each seed supplies the curved ridges of a different finger.
+    coords = nodes.new('ShaderNodeTexCoord').outputs['Generated']
+    stretch = nodes.new('ShaderNodeVectorMath')
+    stretch.operation = 'MULTIPLY'
+    stretch.inputs[1].default_value = (1, .83, .71)
+    links.new(coords, stretch.inputs[0])
+    cells = nodes.new('ShaderNodeTexVoronoi')
+    cells.inputs['Scale'].default_value = scale
+    links.new(stretch.outputs[0], cells.inputs['Vector'])
+    warp = scalar('MULTIPLY', noise(mat, scale*2, 2), .17)
+    radius = scalar('ADD', cells.outputs['Distance'], warp)
+    ridges = scalar('SINE', scalar('MULTIPLY', radius, 123))
+    mask = scalar('SUBTRACT', noise(mat, scale*1.55, 2), .50)
+    amount = scalar('MAXIMUM', scalar('MULTIPLY', mask, 4), 0)
+    return relief(mat, scalar('MULTIPLY', ridges, amount), .00134, .63, normal)
+
+
+def clay(mat, grain=85, depth=.008, variation=.16, prints=0):
+    """Kneaded pigment, tool marks and a waxy surface with varying polish."""
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes['Principled BSDF']
     color = bsdf.inputs['Base Color'].default_value[:3]
@@ -26,16 +77,19 @@ def clay(mat, grain=85, depth=.008, variation=.16):
     for stop, offset in zip(tint.color_ramp.elements, (-1, 1)):
         stop.position = .5 + .28*offset
         stop.color = tuple(c*(1 + variation*offset) for c in color) + (1,)
-    bump = nodes.new('ShaderNodeBump')
-    bump.inputs['Distance'].default_value = depth
-    bump.inputs['Strength'].default_value = .32
-    for scale, dest in [(grain/9, tint.inputs[0]), (grain, bump.inputs['Height'])]:
-        noise = nodes.new('ShaderNodeTexNoise')
-        noise.inputs['Scale'].default_value = scale
-        noise.inputs['Detail'].default_value = 2
-        links.new(noise.outputs['Fac'], dest)
+    swirl = noise(mat, grain/8, 2.5)
+    links.new(swirl, tint.inputs[0])
     links.new(tint.outputs[0], bsdf.inputs['Base Color'])
-    links.new(bump.outputs[0], bsdf.inputs['Normal'])
+    polish = nodes.new('ShaderNodeMapRange')
+    polish.inputs['To Min'].default_value = .26
+    polish.inputs['To Max'].default_value = .62
+    links.new(swirl, polish.inputs['Value'])
+    links.new(polish.outputs[0], bsdf.inputs['Roughness'])
+    normal = relief(mat, swirl, depth*2.3, .62)
+    normal = relief(mat, noise(mat, grain, 2), depth*.39, .54, normal)
+    if prints:
+        normal = thumbprints(mat, prints, normal)
+    links.new(normal, bsdf.inputs['Normal'])
     return mat
 
 
@@ -46,6 +100,15 @@ def pigment(code, **texture):
 def enamel(code, glow=0):
     mat = paint(code, glow, .31)
     mat.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .36
+    return mat
+
+
+def brass():
+    mat = paint('ffbc50', 0, .23)
+    mat.name = 'Spun brass'
+    p = mat.node_tree.nodes['Principled BSDF']
+    p.inputs['Metallic'].default_value = .91
+    p.inputs['Coat Weight'].default_value = .18
     return mat
 
 
@@ -126,16 +189,61 @@ def glow():
     glare = tree.nodes.new('CompositorNodeGlare')
     glare.inputs['Type'].default_value = 'Fog Glow'
     glare.inputs['Threshold'].default_value = 1.28
-    glare.inputs['Strength'].default_value = .54
+    glare.inputs['Strength'].default_value = .72
     glare.inputs['Size'].default_value = .67
     output = tree.nodes.new('NodeGroupOutput')
-    layers.location.x, output.location.x = -320, 300
+    layers.location.x, output.location.x = -320, 1070
     tree.links.new(layers.outputs['Image'], glare.inputs['Image'])
-    tree.links.new(glare.outputs['Image'], output.inputs['Image'])
+    # Gentle lens falloff. Compute it in frame coordinates at any render size.
+    uv = tree.nodes.new('CompositorNodeImageCoordinates')
+    tree.links.new(glare.outputs['Image'], uv.inputs[0])
+    distance = tree.nodes.new('ShaderNodeVectorMath')
+    distance.operation = 'DISTANCE'
+    distance.inputs[1].default_value = (.5, .5, 0)
+    tree.links.new(uv.outputs['Normalized'], distance.inputs[0])
+    falloff = tree.nodes.new('ShaderNodeMath')
+    falloff.operation = 'MULTIPLY'
+    for socket in list(falloff.inputs)[:2]:
+        tree.links.new(distance.outputs['Value'], socket)
+    darken = tree.nodes.new('ShaderNodeMix')
+    darken.data_type = 'RGBA'
+    darken.blend_type = 'MULTIPLY'
+    darken.inputs[7].default_value = (.18, .20, .28, 1)
+    tree.links.new(falloff.outputs[0], darken.inputs[0])
+    tree.links.new(glare.outputs['Image'], darken.inputs[6])
+    tree.links.new(darken.outputs[2], output.inputs['Image'])
+    for i, node in enumerate([uv, distance, falloff, darken]):
+        node.location = (240+202*i, 260)
+
+
+def arrange_shader(mat):
+    """Lay out the texture chains upstream from the surface shader for editing."""
+    tree = mat.node_tree
+    if not tree or len(tree.nodes) < 3:
+        return
+    columns = {}
+
+    def visit(node, depth):
+        if columns.get(node, -1) >= depth:
+            return
+        columns[node] = depth
+        for socket in node.inputs:
+            for link in socket.links:
+                visit(link.from_node, depth+1)
+
+    visit(tree.nodes['Material Output'], 0)
+    heights = {}
+    for node, depth in columns.items():
+        y = heights.get(depth, 320)
+        node.location = (360-330*depth, y)
+        heights[depth] = y-(490 if node.type in {'TEX_NOISE', 'TEX_VORONOI'} else 330)
 
 
 def prepare_project():
     """Keep the puppets and sets independently selectable in the saved project."""
+    for mat in bpy.data.materials:
+        if mat.use_nodes:
+            arrange_shader(mat)
     collections = {}
     for index, name in enumerate(['Pip', 'Marina', 'Dipper', 'Fountain', 'Rooftop',
                                   'Town', 'Clouds', 'Night sky', 'Camera and lighting']):

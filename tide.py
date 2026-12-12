@@ -1,14 +1,14 @@
 """Star Tide. Animate in seconds, on twos at 24 fps."""
 import sys
 from pathlib import Path
-from math import sin, cos, pi, tau
+from math import sin, cos, hypot, pi, tau
 from random import Random
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from film import (root, s, cam, pip, body, head, wings, eyes, ribbon, star, gem, sparks)
-from tide_art import pose, glow, prepare_project
+from film import (root, s, cam, pip, body, head, wings, eyes, ribbon, star, gem, sparks, ink)
+from tide_art import line, pose, glow, prepare_project
 from tide_set import build_set
 from marina import build_whale
 from pip_detail import prepare_pip, animate_pip
@@ -16,13 +16,17 @@ from stardust import guide, fountain
 
 s.render.fps = 12
 s.frame_end = 60 * s.render.fps
-s.render.filepath = '//frames/tide-hd/'
+s.render.filepath = '//frames/tide-miniature/'
 s.render.resolution_x, s.render.resolution_y = 1920, 1080
 s.render.image_settings.color_mode = 'RGB'
 s.render.image_settings.compression = 12
 s.cycles.samples = 14
+s.render.compositor_device = 'GPU' if s.cycles.device == 'GPU' else 'CPU'
+cam.data.type = 'PERSP'
+distance = hypot(36, 5.55)
 cam.data.dof.use_dof = True
-cam.data.dof.focus_distance = 11.6
+cam.data.dof.focus_distance = distance-.6
+cam.data.dof.aperture_blades = 8
 glow()
 for obj in [cam, cam.data, head, body, ribbon, star, *eyes, *(w for _,w in wings)]:
     obj.animation_data_clear()
@@ -37,12 +41,13 @@ whale, whale_eyes = build_whale()
 # Camera targets use screen width at the plane of Pip.
 for t,x,z,w in [(0,-.36,1.4,5.75),(3,.22,1.42,5.9),(4.8,.3,1.48,6.4),(6,.4,2.26,7),(8,0,4.3,8),
         (10,0,6,8),(14,0,10.7,9),(18,-1,10.8,6.4),(22,.33,10,14),
-        (26,1,10,15),(30,-1.55,10.4,6),(33,-1.6,10.3,5.95),
+        (26,.82,10,15),(28,-1.03,10.26,10.65),(30,-1.71,10.4,6.15),
+        (33,-1.83,10.3,6.42),(34,-1.62,10.42,7.65),
         (36,0,11,10),(39,1,11.55,14),(43,1,12.1,16),(47,0,11,13),
         (50,0,9,10),(52,0,6.4,9),(54,0,3.6,8),(56,0,1.5,7),(60,-.3,1.4,5.8)]:
-    pose(cam,t,location=(x,-12,z+1.85))
-    pose(cam.data,t,ortho_scale=w*1.09)
-    pose(cam.data.dof, t, aperture_fstop=3.9*w)
+    pose(cam,t,location=(x,-36,z+5.55))
+    pose(cam.data,t,lens=cam.data.sensor_width*distance/(w*1.09))
+    pose(cam.data.dof, t, aperture_fstop=6.9/w)
 
 for t,x,z,angle in [(0,15,9,0),(15,14,9,0),(20,6,9.3,-.08),
         (24,1.7,10,.04),(27,2,9.6,-.14),(30,1.62,10,0),(32,1.62,10,0),
@@ -51,9 +56,31 @@ for t,x,z,angle in [(0,15,9,0),(15,14,9,0),(20,6,9.3,-.08),
     pose(whale,t,location=(x,.4,z),rotation_euler=(0,angle,0))
 
 
+def closed_lid(eye):
+    # Swap glass beads for a clay arc on the two closed exposures.
+    pigeon = eye in eyes
+    side = -1 if pigeon or eye.location.y < 0 else 1
+    width = .148 if pigeon else .255
+    points = []
+    for j in range(-10, 11):
+        u = j/10
+        y = (.036-.021*u*u) if pigeon else (.019-.015*u*u)
+        points.append((width*u, side*y, width*(.2-.34*u*u)))
+    arc = line('Closed lid', points, .019 if pigeon else .03, ink, eye.parent)
+    arc.location = eye.location
+    arc.rotation_euler.z = eye.location.x*1.94 if pigeon else eye.rotation_euler.z
+    arc.scale = (0,)*3
+    return arc
+
+
+lids = {eye: closed_lid(eye) for eye in [*eyes, *whale_eyes]}
+
+
 def blink(obj,t):
-    for df,h in [(-2,1),(0,.045),(1,.045),(3,1)]:
-        pose(obj,t+df/s.render.fps,scale=(1,1,h))
+    for df,h in [(-2,1),(-1,.6),(0,0),(1,0),(2,.63),(3,1)]:
+        at = t+df/s.render.fps
+        pose(obj, at, scale=(1, 1, h) if h else (0,)*3)
+        pose(lids[obj], at, scale=(0,)*3 if h else (1,)*3)
 for t in [23,28,31,34,38,44]:
     for eye in whale_eyes:
         blink(eye,t)
@@ -74,9 +101,11 @@ for i in range(s.frame_end + 1):
     squash = sum(a*max(0,1-abs(t-at)/.28) for at,a in [(4.8,-.22),(5.2,.12),(55.83,-.23),(56.17,.09)])
     h = 1+squash+.022*sin(t*4)+flying*.047*sin(t*tau*2-.6)
     pose(body,t,scale=(h**-.5,h**-.5,h))
-for t,p,r,y in [(0,0,0,-.55),(1,-.45,.2,-.4),(3,-.12,-.2,.5),(5,-.5,0,.1),
+for t,p,r,y in [(0,0,0,-.55),(.33,0,0,-.55),(.83,-.46,.2,-.4),(1.5,-.45,.2,-.4),
+        (2.42,-.12,-.2,.5),(3.1,-.12,-.2,.5),(5,-.5,0,.1),
         (10,-.4,.2,0),(15,-.12,0,.1),(18,.15,-.3,.32),(23,-.25,0,.16),
-        (27,.1,.12,0),(30,0,0,0),(31,.18,.18,-.15),(32,0,0,0),
+        (27,.1,.12,0),(29.7,0,0,0),(30.42,0,0,0),(31,.18,.18,-.15),
+        (31.25,.18,.18,-.15),(32,0,0,0),(32.33,0,0,0),
         (35,-.47,0,0),(40,-.55,-.2,.4),(43,.12,0,-.6),(48,.22,0,-.2),
         (53,.36,0,-.3),(56,.2,0,0),(57,-.5,0,.1),(59,0,0,-.55),(60,0,0,-.55)]:
     pose(head,t,rotation_euler=(p,r,y))

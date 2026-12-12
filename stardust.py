@@ -1,28 +1,74 @@
-"""Dipper's enamel setting, comet tail and the spout of stars."""
-from math import sin, cos, pi
+"""Dipper's lantern, comet tail and the spout of stars."""
+from math import sin, cos, pi, tau
 from random import Random
 
-from film import s, star, gem, group, paint, light
-from tide_art import enamel, line, place, pose, shape, twinkle
+from film import s, star, gem, group, paint, light, rgb
+from tide_art import brass, line, loft, noise, pose, relief, shape, twinkle
+
+
+def lantern():
+    # The original extrusion forms the housing. A curved lip catches the key light.
+    metal = brass()
+    gem.data.materials[0] = metal
+    gem.data.extrude = .052
+    lens = paint('ffb329', 1.85, .29)
+    lens.name = 'Dipper • frosted amber plastic'
+    nodes, links = lens.node_tree.nodes, lens.node_tree.links
+    p = nodes['Principled BSDF']
+    p.inputs['Coat Weight'].default_value = .29
+    coords = nodes.new('ShaderNodeTexCoord')
+    split = nodes.new('ShaderNodeSeparateXYZ')
+    ramp = nodes.new('ShaderNodeValToRGB')
+    stops = ramp.color_ramp.elements
+    stops[0].color, stops[1].color = rgb('fff1a7'), rgb('d74d04')
+    stops.new(.42).color = rgb('ffad19')
+    links.new(coords.outputs['Generated'], split.inputs[0])
+    links.new(split.outputs['Y'], ramp.inputs[0])
+    links.new(ramp.outputs[0], p.inputs['Emission Color'])
+    links.new(relief(lens, noise(lens, 94, 2), .001, .36), p.inputs['Normal'])
+    lens.cycles.emission_sampling = 'NONE'
+
+    # Round the alternating points with short quadratic arcs.
+    corners = [complex(0, 1)*complex(cos(i*pi/5), sin(i*pi/5))*(1 if i%2 == 0 else .547)
+               for i in range(10)]
+    outline = []
+    for i, pt in enumerate(corners):
+        for j in range(6):
+            t = j/5
+            outline.append(pt + .115*((corners[i-1]-pt)*(1-t)**2 + (corners[(i+1)%10]-pt)*t*t))
+
+    def rim(r, y):
+        return [(r*v.real, y, r*v.imag) for v in outline]
+
+    line('Gold bezel', rim(.259, -.081), .013, metal, star, True)
+    line('Inner lip', rim(.226, -.089), .006, metal, star, True)
+    loft('Moulded diffuser', [rim(r, y) for r, y in [
+        (.232, -.078), (.228, -.09), (.211, -.10), (.15, -.114),
+        (.094, -.126), (.039, -.13), (.001, -.131)]], lens, star)
+    for j in range(5):
+        a = j*tau/5
+        shape('Rivet', (.26*sin(a), -.081, .26*cos(a)), (.011, .01, .011), metal, star)
+    for obj in star.children:
+        if obj.type != 'LIGHT':
+            obj.visible_shadow = False
+    lamp = next(o for o in star.children if o.type == 'LIGHT')
+    lamp.name = 'Dipper • amber bulb'
+    lamp.location = (0, -.14, 0)
+    lamp.data.shadow_soft_size = .31
+    lamp.data.color = rgb('ff9935')[:3]
+    for i in range(121):
+        t = i/2
+        pulse = sin(t*4.5)
+        pose(lamp.data, t, energy=99+12*pulse)
+        pose(p.inputs['Emission Strength'], t, default_value=2.08+.27*pulse)
+        pose(star, t, delta_rotation_euler=(.15*sin(3*t), 0, .28*cos(2.6*t)))
 
 
 def guide():
-    amber = enamel('ff8b18', .9)
+    lantern()
     honey = paint('ffca3c', 2.48, .34)
     shine = paint('fff5ae', 5.1)
-    gem.data.materials[0] = amber
-    inside = gem.data.copy()
-    inside.materials[0] = honey
-    face = place('Starlight enamel', inside, star, (0, -.036, 0), (pi/2, 0, 0))
-    face.scale = (.845, .845, .76)
-    twinkle('Spark', (0, -.096, 0), .104, shine, star)
-    for j in range(5):
-        angle = j*2*pi/5
-        shape('Stud', (.15*sin(angle), -.09, .15*cos(angle)), (.013,)*3, shine, star)
-    lamp = next(o for o in star.children if o.type == 'LIGHT')
-    for i in range(121):
-        t = i/2
-        pose(lamp.data, t, energy=20+6*sin(t*4.5))
+    twinkle('Spark', (0, -.133, 0), .077, shine, star)
 
     # Leave a fading wake in world space. Slow hovers gather sparks around the star.
     curves = star.animation_data.action.layers[0].strips[0].channelbags[0].fcurves

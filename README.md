@@ -4,17 +4,30 @@ A star leads Pip above the rooftops. Up in the clouds, he meets Marina, a whale 
 
 [Watch the one-minute film](Star-Tide.mp4) · [Open the Blender scene](Star%20Tide.blend)
 
-[![Pip follows the star to Marina in the clouds](Star-Tide.jpg)](Star-Tide.mp4)
+[![Pip meets the glowing star under a hanging moon](Star-Tide.jpg)](Star-Tide.mp4)
 
 The film runs at 1920 × 1080 and 12 fps. All 720 frames are rendered in Cycles.
 The Blender file includes the stereo waltz and sound effects.
-Use the timeline markers to jump to the greeting at frame 361 or the fountain at frame 469.
+Try frames 46, 361 and 493 for the rooftop, greeting and fountain.
+
+## The miniature set
+
+Pip has a hand-shaped clay body, a pressed-on bib and a stitched felt scarf.
+Curved clay eyelids replace the glass eyes during blinks.
+The moon, foil stars, paper clouds and Marina hang from brass eyelets.
+The camera looks through these layers toward a cut-paper sunset.
+
+An upper-left softbox shapes the clay. A cool light outlines the wings.
+Dipper carries an amber bulb inside a gold bezel and a frosted plastic lens.
+Watch its light move across Pip's face as the star approaches.
 
 ## Edit the scene
 
 Open the named collections in the Outliner. Pip's wrists fan out his flight feathers.
 Marina's **Lift** and **Follow** shape keys bend her tail.
-The **Dipper** collection holds the guiding star and its trail.
+The **Dipper** collection holds the lamp, its animated bulb and its trail.
+Look in **Camera and lighting** for the softbox, blue edge light, bounce and sky light.
+The **Night sky** collection holds the twelve layers of paper.
 
 For procedural changes, edit the matching script and rebuild.
 
@@ -23,8 +36,8 @@ For procedural changes, edit the matching script and rebuild.
 | `tide.py` | Camera, timing, character paths and star shower |
 | `pip_detail.py` | Pip's feathers, face, scarf and flight poses |
 | `marina.py` | Whale profile, fins, expression and constellation |
-| `tide_set.py` | Roof garden, skyline, aurora, clouds and lighting |
-| `stardust.py` | Guiding star, sparkles and fountain |
+| `tide_set.py` | Roof garden, skyline, paper scenery, suspended props and lighting |
+| `stardust.py` | Gold-framed star lamp, sparkles and fountain |
 | `tide_art.py` | Materials, mesh helpers, compositing and scene organization |
 | `tide_score.py` | Music, coos, wingbeats and echoes |
 
@@ -37,11 +50,12 @@ Generate the soundtrack first so Blender packs it into the scene.
 ```powershell
 python tide_score.py
 blender -b --factory-startup --python-exit-code 1 -P tide.py -a
-ffmpeg -hide_banner -loglevel error -y -framerate 12 -start_number 1 -i frames/tide-hd/%04d.png -i tide.wav -t 60 -c:v libx264 -preset slow -vf "hqdn3d=1:0.8:2:1.5,scale=out_color_matrix=bt709,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -crf 16 -movflags +faststart -c:a aac -b:a 192k Star-Tide.mp4
+ffmpeg -hide_banner -loglevel error -y -framerate 12 -start_number 1 -i frames/tide-miniature/%04d.png -i tide.wav -t 60 -c:v libx264 -preset slow -vf "hqdn3d=1:0.8:2:1.5,scale=out_color_matrix=bt709,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 -crf 16 -movflags +faststart -c:a aac -b:a 192k Star-Tide.mp4
+ffmpeg -v error -y -i frames/tide-miniature/0046.png -frames:v 1 -q:v 1 -pix_fmt yuvj444p Star-Tide.jpg
 ```
 
 To build just the scene, omit `-a`. To check a few shots, replace it with
-`-f 1,295,361,495,720`. The PNGs go to `frames/tide-hd/`.
+`-f 1,46,295,361,410,493,715`. The PNGs go to `frames/tide-miniature/`.
 The base puppet and rooftop come from `film.py`. This build leaves Little Dipper intact.
 
 # Little Dipper

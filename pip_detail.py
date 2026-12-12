@@ -1,11 +1,59 @@
 """Feather, face and costume details for the Star Tide version of Pip."""
-from math import cos, pi, sin, sqrt, tau
+from math import asin, cos, pi, sin, tau
 import bpy
 from mathutils import Vector
 
 from film import (s, body, head, wings, eyes, pip, ribbon, group, slate, ink,
                   teal, silver, lilac, gold, red, white, coral, paint)
-from tide_art import clay, enamel, line, loft, oval, pigment, pose, shape, twinkle
+from tide_art import brass, clay, enamel, line, loft, noise, oval, pigment, pose, relief, shape, twinkle
+
+
+def press(x, y, z):
+    # Broad flats and slight dents in the silhouette, even in a long shot.
+    return (.013*sin(8*x+4*z)*cos(6*y-2*z) + .009*sin(12*z-3*x)*cos(7*x-6*y)
+            + .005*cos(15*y+9*z)*sin(14*x+2*y) + .003*sin(21*z-11*y+8*x))
+
+
+def breast(a, h, lift=0):
+    """Point on the pear-shaped body at longitude a and latitude h."""
+    x, y, z = sin(a)*cos(h), -cos(a)*cos(h), sin(h)
+    r = 1 + press(x, y, z) + lift
+    waist = 1-.19*z
+    return (.716*x*r*waist, .018-.048*z + .795*y*r*waist, .706+.725*z*r)
+
+
+def model_pip():
+    def skull(a, h):
+        x, y, z = sin(a)*cos(h), -cos(a)*cos(h), sin(h)
+        r = 1+press(x, y, z)*.85
+        return (.574*x*r*(1-.084*z), .554*y*r, .555*z*r-.011*x)
+
+    for name, surface, mat, joint in [('Belly', breast, lilac, body), ('Crown', skull, slate, head)]:
+        rings = [[surface(i*tau/112, (j/64-.5)*(pi-.001)) for i in range(112)]
+                 for j in range(65)]
+        loft(name, rings, mat, joint)
+
+    # Flatten a second sheet of pale clay around the chest and roll its edge in.
+    rings = []
+    for j in range(49):
+        t = j*pi/48
+        h = -.2-1.015*cos(t)
+        width = 1.04*max(.002, sin(t))**.73
+        ring = []
+        for i in range(72):
+            u = tau*i/72
+            a = width*sin(u)
+            edge = .016*sin(9*a+6*h)+.01*cos(17*h-4*a)
+            ring.append(breast(a, h+edge, .004+.039*cos(u)*sin(t)**.5))
+        rings.append(ring)
+    loft('Bib', rings, silver, body)
+    down = pigment('f3eee2', grain=23, depth=.002)
+    for j in range(2):
+        for k in range(5-j):
+            a = (k-2+.5*j)*.224
+            h = asin(.276-.205*j+.075*abs(a/.45)+.018*sin(4*k+j))
+            shape('Down', breast(a, h, .039), (.053, .025, .078-.009*j), down, body,
+                  (-.13-h, -.35*a+.08*sin(3*k), a))
 
 
 def feather(name, at, length, width, thick, droop, mat, joint):
@@ -22,7 +70,7 @@ def feather(name, at, length, width, thick, droop, mat, joint):
 
 
 def plumage():
-    denim = pigment('586e9d', grain=46, depth=.005)
+    denim = pigment('586e9d', grain=46, depth=.005, prints=3)
     dusk = pigment('304370', grain=54, depth=.004)
     coverts = pigment('91b2d2', grain=38, depth=.003)
     for side, wing in wings:
@@ -50,21 +98,13 @@ def plumage():
         for j in range(2):
             feather('Tail fan', (side*(.046+.125*j), .31, .35), 1.41-.13*j, .075, .14,
                     -.14, (ink, dusk)[j], body).rotation_euler = (.155, 0, -side*(.06+.12*j))
-    # Down on the bib follows the surface of the original egg-shaped breast.
-    down = paint('e3e5fa')
-    for j in range(2):
-        for k in range(5-j):
-            x = (k-2+.5*j)*.154
-            z = .913-.148*j+.057*abs(x/.3)
-            y = -.21-.585*sqrt(1-(x/.595)**2-((z-.69)/.65)**2)
-            shape('Down', (x, y+.021, z), (.055, .029, .078), down, body, (-.38, -.48*x, x*1.72))
 
 
 def face():
     iris = enamel('ffab36')
     mask = pigment('374268', grain=37, depth=.003)
     sky = paint('9de7e9', .24)
-    rose = paint('ed9794')
+    rose = pigment('ed8881', grain=28, depth=.002)
     blush = paint('ffa99c')
     for side, eye in zip((-1, 1), eyes):
         eye.location = (.315*side, -.424, .065)
@@ -77,11 +117,11 @@ def face():
             elif name == 'Pupil':
                 part.location = (side*.018, -.047, -.002)
             elif name == 'Catchlight':
-                part.location = (side*.018-.026, -.163, .052)
-                part.scale = (.036,)*3
+                part.location = (side*.018-.035, -.164, .052)
+                part.scale = (.029, .017, .029)
         shape('Sky reflection', (.054+side*.018, -.17, -.031), (.015,)*3, sky, eye)
         # A second rim makes the catchlight legible in profile.
-        shape('Side glint', (side*.112, -.128, .043), (.02,)*3, white, eye)
+        shape('Side glint', (side*.11, -.128, .043), (.014,)*3, white, eye)
         shape('Brow plumage', (.302*side, -.33, .297), (.135, .044, .042), mask, head,
               (0, side*.24, side*.67))
         shape('Cheek', (.365*side, -.385, -.134), (.122, .032, .069),
@@ -107,7 +147,21 @@ def face():
 def scarf():
     thread = paint('ffcf85', .09)
     trim = paint('ff6646')
-    shadow = pigment('ba1837', grain=70, depth=.004)
+    shadow = paint('ad1230')
+    for fabric in (red, shadow, trim):
+        bsdf = fabric.node_tree.nodes['Principled BSDF']
+        bsdf.inputs['Sheen Weight'].default_value = .25
+        bsdf.inputs['Roughness'].default_value = .81
+        # Object coordinates keep the nap the same size across the knot and ends.
+        local = fabric.node_tree.nodes.new('ShaderNodeTexCoord').outputs['Object']
+        fuzz = noise(fabric, 102, 2, local)
+        tint = fabric.node_tree.nodes.new('ShaderNodeValToRGB')
+        for stop, v in zip(tint.color_ramp.elements, (.42, 1.55)):
+            stop.color = tuple(c*v for c in fabric.diffuse_color[:3])+(1,)
+        fabric.node_tree.links.new(fuzz, tint.inputs[0])
+        fabric.node_tree.links.new(tint.outputs[0], bsdf.inputs['Base Color'])
+        nap = relief(fabric, fuzz, .007, .76)
+        fabric.node_tree.links.new(nap, bsdf.inputs['Normal'])
     for z, a, b, radius, mat in [(1.11, .478, .462, .108, shadow),
                                   (1.192, .481, .463, .119, red),
                                   (1.241, .586, .569, .013, trim),
@@ -119,7 +173,7 @@ def scarf():
         shape('Running stitch', p, (.025, .009, .009), thread, body, (0, -.28, t+pi/2))
     clasp = group('Brooch', (-.213, -.679, 1.155), body)
     clasp.rotation_euler.z = -.34
-    shape('Brass', (0, 0, 0), (.122, .045, .122), enamel('ffac32'), clasp)
+    shape('Brass', (0, 0, 0), (.122, .045, .122), brass(), clasp)
     shape('Enamel', (0, -.032, 0), (.092, .027, .092), teal, clasp)
     twinkle('Compass', (0, -.061, 0), .077, thread, clasp)
     for n in (0, 1):
@@ -143,6 +197,10 @@ def scarf():
             row = face.index//16
             if row in (31, 33, 34, 37):
                 face.material_index = 1 if row in (31, 37) else 2
+        for j in range(10):
+            a = .062*j+.15
+            seam = [center(a+.031*k/3)-axis*.088-normal*.031 for k in range(4)]
+            line('Hem stitch', seam, .006, thread, ribbon)
         for j in range(-3, 4):
             p = center(1)+axis*(j*.035)
             line('Fringe', [p, p+Vector((.04, .076, .041)), p+Vector((.069, .14+.015*cos(j), .062))],
@@ -150,12 +208,16 @@ def scarf():
 
 
 def prepare_pip():
-    replace = {'Ribbon', 'Scarf', 'Tail', 'Coverts', 'Flight feather', 'Scallop'}
+    replace = {'Ribbon', 'Scarf', 'Tail', 'Coverts', 'Flight feather', 'Scallop',
+               'Belly', 'Bib', 'Crown'}
     for o in list(s.objects):
         if o.name.split('.')[0] in replace:
             bpy.data.objects.remove(o, do_unlink=True)
-    for material in [slate, silver, lilac, ink, teal, coral, red, gold]:
-        clay(material, grain=73, depth=.005, variation=.105)
+    for material in [slate, silver, lilac, ink, teal, coral, gold]:
+        main = material in (slate, silver, lilac)
+        clay(material, grain=74 if main else 40, depth=.011 if main else .004,
+             variation=.14, prints=4.5 if main else 0)
+    model_pip()
     plumage()
     face()
     scarf()
@@ -177,9 +239,11 @@ def animate_pip(rig, t, flying):
     glide = sum(max(0, 1-abs(t-at)/span)
                 for at, span in [(8, .68), (13, 1), (20, .66), (31, .72), (42, 2),
                                  (47, 1.1), (50, 1.45), (53, .76)])
-    flap = .16+.98*(1-.86*glide)*sin(phase)
     feet, shoulders = rig
     for side, wing, wrist in shoulders:
+        # Offset the two shoulders slightly and hold the extremes of each stroke.
+        stroke = sin(phase+.061*side)
+        flap = .16+.98*(1-.86*glide)*round(1.18*stroke-.18*stroke**3, 2)
         pose(wing, t, rotation_euler=(0, -side*flying*flap, 0))
         pose(wrist, t, rotation_euler=(.14*flying, -side*flying*(1.15+.24*cos(phase)),
                                       -side*flying*(1.26+.13*cos(phase))))

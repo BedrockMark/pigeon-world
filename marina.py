@@ -5,7 +5,8 @@ from random import Random
 from mathutils import Vector
 
 from film import black, group, paint, white
-from tide_art import enamel, line, loft, oval, pigment, pose, shape, twinkle
+from tide_art import brass, enamel, line, loft, oval, pigment, pose, shape, twinkle
+from tide_set import suspension
 
 
 # Nose to tail stock. Each station gives x, center height, half-width and half-height.
@@ -186,7 +187,7 @@ def night_map(root, mint):
 
 def build_whale():
     root = group('Marina', (0, 0, 0))
-    sea = pigment('1d92a6', grain=190, depth=.016, variation=.25)
+    sea = pigment('1d92a6', grain=190, depth=.016, variation=.25, prints=11)
     cream = pigment('ffe7c4', grain=170, depth=.012)
     fin = pigment('235786', grain=60)
     dark, mint = paint('17345a'), paint('68d9cc', .15)
@@ -194,6 +195,9 @@ def build_whale():
     fins(root, bends, fin, mint)
     eyes = face(root, dark, mint)
     night_map(root, mint)
+    wire, metal = paint('deb881', .09), brass()
+    for x, z, width, height in (section(4), section(7.7)):
+        suspension(root, x, z+height+.018, wire, metal, length=10, radius=.008, pin=False)
     shape('Blowhole', (-.3, 0, 1.72), (.24, .145, .046), dark, root)
     oval('Blowhole rim', (-.3, 0, 1.727), (.246, 0, 0), (0, .15, 0), .04, sea, root)
     return root, eyes
