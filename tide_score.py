@@ -1,11 +1,14 @@
-"""Star Tide. A music-box waltz in 30 two-second bars."""
+"""Star Tide. A music-box waltz in 30 two-second bars with stereo foley."""
 from array import array
 from functools import lru_cache
-from math import exp, sin, tanh, tau
+from math import exp, sin, sqrt, tanh, tau
+from random import Random
 import wave
 
 rate = 48000
-track = array('f', [0]) * (60*rate)
+samples = 60*rate
+left, right = (array('f', [0])*samples for _ in range(2))
+rng = Random(28)
 
 
 @lru_cache(None)
@@ -28,10 +31,51 @@ def voice(pitch, instrument):
     return result
 
 
-def play(t, pitch, level, instrument='bell'):
+def mix(t, sound, level, pan=0):
     start = round(t*rate)
-    for i,v in enumerate(voice(pitch,instrument)[:len(track)-start],start):
-        track[i] += level*v
+    l, r = level*sqrt(1-pan), level*sqrt(1+pan)
+    for i, v in enumerate(sound[:samples-start], start):
+        left[i] += l*v
+        right[i] += r*v
+
+
+def play(t, pitch, level, instrument='bell', pan=None):
+    if pan is None:
+        pan = {'bass': 0, 'bell': .16, 'harp': -.24, 'call': .28, 'spring': 0}[instrument]
+    note = voice(pitch, instrument)
+    mix(t, note, level, pan)
+    if instrument == 'call':
+        # Marina's reply returns from the far side of the clouds.
+        mix(t+.36, note, level*.28, -.55)
+        mix(t+.73, note, level*.115, .48)
+    elif instrument in ('bell', 'harp'):
+        mix(t+.084, note, level*.11, -2*pan)
+
+
+def rustle(t, seconds, level, pan, cutoff):
+    # Band-limited noise. The upper cutoff falls with each downstroke.
+    n = round(seconds*rate)
+    sound = array('f')
+    lo = hi = 0
+    for i in range(n):
+        u = i/n
+        hi += cutoff*(1-.68*u)*(rng.uniform(-1, 1)-hi)
+        lo += .025*(hi-lo)
+        sound.append((hi-lo)*sin(.5*tau*u)**2)
+    mix(t, sound, level, pan)
+
+
+def chirp(t, hz, pan):
+    # A rounded two-note coo for the small opening of Pip's bill.
+    for dt, ratio, duration in [(0, 1, .123), (.132, .81, .172)]:
+        sound = array('f')
+        phase = 0
+        n = round(duration*rate)
+        for i in range(n):
+            u = i/n
+            phase += tau*hz*ratio*(1+.137*sin(.70*tau*u))/rate
+            sound.append((sin(phase)+.21*sin(phase*2))*sin(.5*tau*u)**2)
+        mix(t+dt, sound, .054, pan)
 
 
 chords = dict(C=(36,55,64,71), A=(33,57,64,72), F=(41,57,64,69),
@@ -62,14 +106,38 @@ for bar,(name,melody) in enumerate(phrases):
         for i,pitch in enumerate([a,b,c,b]):
             play(t+i/3+1/6,pitch+24,.053)
 for t,pitch in [(18,49),(21,48),(25,53),(30,55),(33,50),(44,55),(47,52)]:
-    play(t,pitch,.24,'call')
+    play(t,pitch,.22,'call', .38 if t < 45 else -.51)
 for t in [4.8,38.9,55.83,58]:
     play(t,43,.22,'spring')
 for i,pitch in enumerate([72,76,79,84,88,91,96]):
     play(39+i*.093,pitch,.095)
 for t,pitch in [(58.26,88),(58.6,91),(59.5,96)]:
     play(t,pitch,.1)
+
+for t, hz, pan in [(1.16, 525, -.14), (15.72, 461, -.31), (23.52, 498, -.46),
+                   (29.74, 587, -.34), (32.10, 523, -.34), (46.72, 442, .35),
+                   (59.18, 523, 0)]:
+    chirp(t, hz, pan)
+
+# A few audible wingbeats at takeoff, in close-up and during the landing.
+for start, count, pan in [(5.12, 7, .07), (16.12, 5, -.29), (28.62, 4, -.38),
+                          (32.62, 3, -.26), (47.62, 4, .32), (53.12, 6, 0)]:
+    for j in range(count):
+        rustle(start+j*.5, .186, .116*(1-.43*j/count), pan, .175)
+for t, pan in [(5.12, -.22), (9.86, .28), (36.54, -.39), (47.43, -.44), (51.04, .29)]:
+    rustle(t, 3.28, .074, pan, .058)
+for side in [-1, 1]:
+    rustle(38.82, 1.7, .091, side*.54, .15)
+    rustle(39.23, 5.76, .034, side*.71, .34)
+for j in range(26):
+    play(39.2+j*.24+rng.uniform(-.072, .072), rng.choice([91, 96, 100, 103]),
+         rng.uniform(.01, .033), 'bell', rng.uniform(-.48, .48))
+
+stereo = array('h')
+for i, (l, r) in enumerate(zip(left, right)):
+    gain = 32000*min(1, (samples-i)/24000)
+    stereo.append(round(gain*tanh(l*1.45)))
+    stereo.append(round(gain*tanh(r*1.45)))
 with wave.open('tide.wav','wb') as out:
-    out.setparams((1,2,rate,0,'NONE','NONE'))
-    out.writeframes(array('h',(round(32000*tanh(v*1.45)*min(1,(len(track)-i)/24000))
-                               for i,v in enumerate(track))).tobytes())
+    out.setparams((2,2,rate,0,'NONE','NONE'))
+    out.writeframes(stereo.tobytes())
