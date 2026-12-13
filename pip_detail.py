@@ -3,9 +3,9 @@ from math import asin, cos, pi, sin, tau
 import bpy
 from mathutils import Vector
 
-from film import (s, body, head, wings, eyes, pip, ribbon, group, slate, ink,
-                  teal, silver, lilac, gold, red, white, coral, paint)
-from tide_art import brass, clay, enamel, line, loft, noise, oval, pigment, pose, relief, shape, twinkle
+from film import (s, body, head, wings, pip, ribbon, group, slate, ink,
+                  teal, silver, lilac, gold, red, coral, paint)
+from tide_art import brass, clay, line, loft, noise, oval, pigment, pose, relief, shape, twinkle
 
 
 def press(x, y, z):
@@ -80,7 +80,7 @@ def plumage():
         for j in range(6):
             quill = feather('Primary', (.073*side, .29, -.06-.068*j),
                             .97-.069*j, .128, .104, .065, ink if j%2 else dusk, fan)
-            for t, f in [(4.8, 0), (5.35, 1), (55.42, 1), (55.92, 0)]:
+            for t, f in [(4.58, 0), (5.17, 1), (55.83, 1), (56.33, 0)]:
                 # Splay the feathers into a fan as the wrist turns out.
                 pose(quill, t, rotation_euler=(.085-.056*j+f*(.45-.157*j), 0, 0),
                      scale=(1, 1+f*.46, 1))
@@ -101,29 +101,21 @@ def plumage():
 
 
 def face():
-    iris = enamel('ffab36')
     mask = pigment('374268', grain=37, depth=.003)
-    sky = paint('9de7e9', .24)
     rose = pigment('ed8881', grain=28, depth=.002)
     blush = paint('ffa99c')
-    for side, eye in zip((-1, 1), eyes):
-        eye.location = (.315*side, -.424, .065)
-        shape('Eyeliner', (0, .023, 0), (.19, .152, .194), ink, eye)
-        for part in list(eye.children):
-            name = part.name.split('.')[0]
-            if name == 'Iris':
-                part.data.materials[0] = iris
-                part.scale = (.168, .154, .171)
-            elif name == 'Pupil':
-                part.location = (side*.018, -.047, -.002)
-            elif name == 'Catchlight':
-                part.location = (side*.018-.035, -.164, .052)
-                part.scale = (.029, .017, .029)
-        shape('Sky reflection', (.054+side*.018, -.17, -.031), (.015,)*3, sky, eye)
-        # A second rim makes the catchlight legible in profile.
-        shape('Side glint', (side*.11, -.128, .043), (.014,)*3, white, eye)
-        shape('Brow plumage', (.302*side, -.33, .297), (.135, .044, .042), mask, head,
-              (0, side*.24, side*.67))
+    for side in (-1, 1):
+        brow = shape('Brow plumage', (.302*side, -.33, .297), (.135, .044, .042), mask, head)
+        # Lift in surprise, draw in before the jump, and cock one brow at the wink.
+        for t, lift, tilt in [(0,0,.16), (.5,.03,.09), (1.6,.024,.13), (2,0,.22),
+                              (4.5,.015,.08), (4.83,-.024,-.15), (5.25,.01,.16),
+                              (16,0,.12), (18.25,.032,.03), (22,.012,.21), (31,0,.19),
+                              (36,.008,.12), (38.67,-.02,-.18), (39.17,.037,.03),
+                              (43,.016,.18), (47,0,.18), (54.5,-.014,-.09),
+                              (56,0,.1), (58,.022,.1), (59,0,.15), (59.5,.019*side,.25),
+                              (60,0,.16)]:
+            pose(brow, t, location=(.302*side, -.33+lift, .297+lift),
+                 rotation_euler=(0, side*tilt, side*.67))
         shape('Cheek', (.365*side, -.385, -.134), (.122, .032, .069),
               rose, head, (.22, 0, side*.74))
         for j in range(3):
@@ -139,8 +131,9 @@ def face():
     lower = bpy.data.objects['Lower bill']
     lower.parent, lower.location = jaw, (0, -.103, -.043)
     shape('Mouth', (0, -.126, -.007), (.135, .202, .032), paint('692444'), jaw)
-    for t in [1.23, 2.78, 15.8, 18.46, 23.6, 29.82, 32.18, 38.82, 41.5, 46.8, 57.4, 59.26]:
-        for dt, angle in [(-.16, 0), (0, .39), (.25, .12), (.42, 0)]:
+    # Each of the seven coos in tide_score.py has two short notes.
+    for t in [1.16, 15.72, 23.52, 29.74, 32.10, 46.72, 59.18]:
+        for dt, angle in [(-.03, 0), (.055, .34), (.137, .12), (.22, .28), (.31, 0)]:
             pose(jaw, t+dt, rotation_euler=(angle, 0, 0))
 
 
@@ -233,21 +226,36 @@ def prepare_pip():
     return feet, [(side, wing, wing.children[0]) for side, wing in wings]
 
 
-def animate_pip(rig, t, flying):
+def animate_pip(rig, t):
+    def ramp(start, end):
+        return max(0, min(1, (t-start)/(end-start)))
+
+    # Open the wings before pushing off. Reach out with the feet before landing.
+    spread = ramp(4.58, 5.08)*ramp(56.33, 55.83)
+    tuck = ramp(5.04, 5.44)*ramp(55.5, 54.92)
+    flight = ramp(4.92, 5.17)*ramp(55.58, 55.08)
     # Keep gliding beats between the bursts of six-frame wing strokes.
-    phase = tau*2*t+.56*sin(t*3)
+    phase = tau*2*t+.24*sin(t*3)
     glide = sum(max(0, 1-abs(t-at)/span)
-                for at, span in [(8, .68), (13, 1), (20, .66), (31, .72), (42, 2),
+                for at, span in [(8, .68), (13, 1), (20, .66), (31, 1.14), (42, 2),
                                  (47, 1.1), (50, 1.45), (53, .76)])
+    # Lift follows the downstroke. Keep the breast relatively solid in flight.
+    squash = sum(a*max(0, 1-abs(t-at)/.28) for at, a in [
+        (4.83, -.19), (5.08, .082), (55.83, -.17), (56.17, .045)])
+    h = 1+squash+.013*sin(t*4)+flight*.012*sin(phase)
+    bob = -.052*flight*(1-glide)*sin(phase-.36)
+    pose(body, t, location=(0, 0, .18+bob), scale=(h**-.5, h**-.5, h))
     feet, shoulders = rig
     for side, wing, wrist in shoulders:
         # Offset the two shoulders slightly and hold the extremes of each stroke.
         stroke = sin(phase+.061*side)
         flap = .16+.98*(1-.86*glide)*round(1.18*stroke-.18*stroke**3, 2)
-        pose(wing, t, rotation_euler=(0, -side*flying*flap, 0))
-        pose(wrist, t, rotation_euler=(.14*flying, -side*flying*(1.15+.24*cos(phase)),
-                                      -side*flying*(1.26+.13*cos(phase))))
+        flare = .96 if t < 6 else .65+.36*sin(phase)
+        lift = flight*flap+(spread-flight)*flare
+        pose(wing, t, rotation_euler=(0, -side*lift, 0))
+        pose(wrist, t, rotation_euler=(.14*spread, -side*(1.15*spread+.24*flight*cos(phase)),
+                                      -side*(1.26*spread+.13*flight*cos(phase))))
     for foot in feet:
-        pose(foot, t, rotation_euler=(flying*(1.99+.09*sin(phase-.8)), 0, 0))
-    pose(ribbon, t, rotation_euler=(.08*sin(t*7)+flying*(.24+.11*sin(phase-.9)), 0,
-                                    .11*cos(t*5)+.21*flying))
+        pose(foot, t, rotation_euler=(tuck*(1.99+.09*sin(phase-.8)), 0, 0))
+    pose(ribbon, t, rotation_euler=(.064*sin(t*7)+spread*(.24+.11*flight*sin(phase-.9)), 0,
+                                    .088*cos(t*5)+.21*spread))

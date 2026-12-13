@@ -13,7 +13,8 @@ Try frames 46, 361 and 493 for the rooftop, greeting and fountain.
 ## The miniature set
 
 Pip has a hand-shaped clay body, a pressed-on bib and a stitched felt scarf.
-Curved clay eyelids replace the glass eyes during blinks.
+Amber irises turn over ivory glass beads. A pair of clay lids covers each bead
+for one exposure on either side of a closed blink.
 The moon, foil stars, paper clouds and Marina hang from brass eyelets.
 The camera looks through these layers toward a cut-paper sunset.
 
@@ -24,6 +25,15 @@ Watch its light move across Pip's face as the star approaches.
 ## Edit the scene
 
 Open the named collections in the Outliner. Pip's wrists fan out his flight feathers.
+In **Pip**, select **Eye aim** to direct both eyes together.
+The mark has a key on every frame. For a longer change, edit the cues in
+`pip_gaze.py` and rebuild. The cues follow the lamp, Marina's near eye, the roof
+or the camera. The head and shoulders turn separately.
+
+Scrub frames 134–185 to see the star lead Pip through a turn.
+At frame 361, Pip looks past the lamp to greet Marina.
+At frame 669, his feet reach for the roof before he folds his wings.
+
 Marina's **Lift** and **Follow** shape keys bend her tail.
 The **Dipper** collection holds the lamp, its animated bulb and its trail.
 Look in **Camera and lighting** for the softbox, blue edge light, bounce and sky light.
@@ -34,7 +44,8 @@ For procedural changes, edit the matching script and rebuild.
 | Script | Controls |
 | --- | --- |
 | `tide.py` | Camera, timing, character paths and star shower |
-| `pip_detail.py` | Pip's feathers, face, scarf and flight poses |
+| `pip_detail.py` | Pip's feathers, brows, coos, scarf and flight poses |
+| `pip_gaze.py` | Glass eyes, clay lids, focus cues and eye movement |
 | `marina.py` | Whale profile, fins, expression and constellation |
 | `tide_set.py` | Roof garden, skyline, paper scenery, suspended props and lighting |
 | `stardust.py` | Gold-framed star lamp, sparkles and fountain |
@@ -55,7 +66,7 @@ ffmpeg -v error -y -i frames/tide-miniature/0046.png -frames:v 1 -q:v 1 -pix_fmt
 ```
 
 To build just the scene, omit `-a`. To check a few shots, replace it with
-`-f 1,46,295,361,410,493,715`. The PNGs go to `frames/tide-miniature/`.
+`-f 1,12,46,148,295,361,493,669,715`. The PNGs go to `frames/tide-miniature/`.
 The base puppet and rooftop come from `film.py`. This build leaves Little Dipper intact.
 
 # Little Dipper

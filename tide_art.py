@@ -251,7 +251,8 @@ def prepare_project():
         collection.color_tag = f'COLOR_{1+index%8:02}'
         s.collection.children.link(collection)
         collections[name] = collection
-    sets = {'Drift': 'Clouds', 'Lucky star': 'Fountain', 'Fairy dust': 'Dipper'}
+    sets = {'Drift': 'Clouds', 'Lucky star': 'Fountain', 'Fairy dust': 'Dipper',
+            'Eye aim': 'Pip'}
     for name in ('Window garden', 'Moss', 'Brickwork', 'Parapet'):
         sets[name] = 'Rooftop'
     for name in ('Sky', 'Dust', 'Twilight', 'Starlight', 'Pin', 'Constellation',
