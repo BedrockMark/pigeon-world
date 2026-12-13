@@ -3,6 +3,15 @@
 大海搬到天上，已经一百年了。星鲸玛琳寄来一封信。
 她想再听一次浪拍在岸上的声音。
 
+[观看 3D 黏土定格版](Tide-Post-Office-Clay.mp4) · [打开 Blender 工程](Tide%20Post%20Office.blend) · [制作手记](clay/README.md)
+
+[![听潮邮局。灯塔的光扫过微缩红瓦房。](Tide-Post-Office-Clay.jpg)](Tide-Post-Office-Clay.mp4)
+
+小皮把芦苇的沙沙声、床单的扑响和水滴声折进三只船。
+听灯塔数拍。看三种颜色怎样变成一道浪。
+
+## 纸绘原版
+
 [观看三分钟动画](Tide-Post-Office.mp4) · [听潮镇邮路志](GLOSSARY.md) · [动画与音乐工程](tidepost/README.md)
 
 [![听潮邮局的灯塔亮起。纸船越过红瓦屋顶。](Tide-Post-Office.jpg)](Tide-Post-Office.mp4)
