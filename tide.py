@@ -2,13 +2,13 @@
 import sys
 from pathlib import Path
 from math import sin, cos, hypot, pi, tau
-from random import Random
 
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from film import (root, s, cam, pip, body, head, wings, eyes, ribbon, star, gem, sparks, ink)
 from tide_art import line, pose, glow, prepare_project
+from tide_cues import star_paths
 from tide_set import build_set
 from marina import build_whale
 from pip_detail import prepare_pip, animate_pip
@@ -35,7 +35,6 @@ for obj in sparks:
     obj.hide_render = True
 
 build_set()
-rng = Random(38)
 rig = prepare_pip()
 aim, half_lids = glass_eyes()
 whale, whale_eyes = build_whale()
@@ -187,13 +186,9 @@ def little_star():
     return obj
 
 # Ballistic jets break into a shower of little stars.
-for i in range(84):
+jets, motes = star_paths()
+for i, (start, v, dx, depth, size) in enumerate(jets):
     obj = little_star()
-    start = 39+i*.067
-    v = rng.uniform(3,6)
-    dx = rng.uniform(-3.4,3.4)
-    depth = rng.uniform(.9,2.75)
-    size = rng.uniform(.24,.77)
     for j in range(25):
         dt = j/6
         h = size*min(1,j/2,(24-j)/5)
@@ -201,10 +196,8 @@ for i in range(84):
              rotation_euler=(pi/2,i+dt*3,0),scale=(h,)*3)
 
 # Echo the fountain over the roofs, behind the bird.
-for i in range(16):
+for i, (start, x) in enumerate(motes):
     mote = little_star()
-    x = rng.choice([-1,1])*rng.uniform(1.2,3.4)
-    start = 53+i*.34
     for j,h in enumerate((0,.29,.21,0)):
         pose(mote,start+j*.68,location=(x-.22*j,2,3.6-.67*j-.16*j*j),
              scale=(h,)*3,rotation_euler=(pi/2,i+j,0))

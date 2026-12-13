@@ -293,6 +293,6 @@ def prepare_project():
     wav = root/'tide.wav'
     if wav.exists():
         editor = s.sequence_editor_create()
-        strip = editor.strips.new_sound('Star Tide • waltz and foley', str(wav), 1, 1)
+        strip = editor.strips.new_sound('Star Tide • Light Symphony and foley', str(wav), 1, 1)
         bpy.ops.file.pack_all()
         strip.sound.filepath = '//tide.wav'

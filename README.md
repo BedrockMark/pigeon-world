@@ -7,8 +7,27 @@ A star leads Pip above the rooftops. Up in the clouds, he meets Marina, a whale 
 [![Pip meets the glowing star under a hanging moon](Star-Tide.jpg)](Star-Tide.mp4)
 
 The film runs at 1920 × 1080 and 12 fps. All 720 frames are rendered in Cycles.
-The Blender file includes the stereo waltz and sound effects.
+The Blender file includes the stereo score and sound effects.
 Try frames 46, 361 and 493 for the rooftop, greeting and fountain.
+
+## Light Symphony
+
+Pip answers the lamp with a little clarinet tune.
+At 0:05 the flute takes over. Plucked strings follow his wingbeats.
+Marina calls at 0:18. A horn picks up the tune in a lower register.
+Listen for the pause before the fountain opens at 0:39.
+The whole orchestra joins in. Chimes follow the larger stars across the sky.
+Pip lands at 0:55.75. The clarinet returns and a single chime catches his wink.
+
+The [instrument recordings](orchestra/README.md) are included.
+The score uses NumPy and FFmpeg. Blender 5.3 includes NumPy.
+You can also run `python tide_score.py` with Python 3.10 or newer and NumPy.
+Play `tide.wav` to preview the mix.
+To keep the finished picture, copy its video stream into a new file.
+
+```powershell
+ffmpeg -i Star-Tide.mp4 -i tide.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 256k -movflags +faststart Star-Tide-preview.mp4
+```
 
 ## The miniature set
 
@@ -50,18 +69,22 @@ For procedural changes, edit the matching script and rebuild.
 | `tide_set.py` | Roof garden, skyline, paper scenery, suspended props and lighting |
 | `stardust.py` | Gold-framed star lamp, sparkles and fountain |
 | `tide_art.py` | Materials, mesh helpers, compositing and scene organization |
-| `tide_score.py` | Music, coos, wingbeats and echoes |
+| `tide_score.py` | Themes, orchestration and music levels |
+| `tide_cues.py` | Coos, wing motion and star paths shared with the animation |
+| `tide_foley.py` | Calls, rustles, footsteps and chimes |
+| `tide_audio.py` | Instrument samples, stereo placement and hall reverb |
 
 ## Rebuild Star Tide
 
-Use Blender 5.3, Python 3 and FFmpeg from the project root.
+Use Blender 5.3 and FFmpeg on PATH.
+Run the commands from the project root.
 Save hand edits to a separate file first. The build replaces `Star Tide.blend`.
 Generate the soundtrack first so Blender packs it into the scene.
 
 ```powershell
-python tide_score.py
+blender -b --factory-startup --python-exit-code 1 -P tide_score.py
 blender -b --factory-startup --python-exit-code 1 -P tide.py -a
-ffmpeg -hide_banner -loglevel error -y -framerate 12 -start_number 1 -i frames/tide-miniature/%04d.png -i tide.wav -t 60 -c:v libx264 -preset slow -vf "hqdn3d=1:0.8:2:1.5,scale=out_color_matrix=bt709,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 -crf 16 -movflags +faststart -c:a aac -b:a 192k Star-Tide.mp4
+ffmpeg -hide_banner -loglevel error -y -framerate 12 -start_number 1 -i frames/tide-miniature/%04d.png -i tide.wav -t 60 -c:v libx264 -preset slow -vf "hqdn3d=1:0.8:2:1.5,scale=out_color_matrix=bt709,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 -crf 16 -movflags +faststart -c:a aac -b:a 256k Star-Tide.mp4
 ffmpeg -v error -y -i frames/tide-miniature/0046.png -frames:v 1 -q:v 1 -pix_fmt yuvj444p Star-Tide.jpg
 ```
 

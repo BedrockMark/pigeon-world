@@ -6,6 +6,7 @@ from mathutils import Vector
 from film import (s, body, head, wings, pip, ribbon, group, slate, ink,
                   teal, silver, lilac, gold, red, coral, paint)
 from tide_art import brass, clay, line, loft, noise, oval, pigment, pose, relief, shape, twinkle
+from tide_cues import COOS, wing_motion
 
 
 def press(x, y, z):
@@ -131,8 +132,8 @@ def face():
     lower = bpy.data.objects['Lower bill']
     lower.parent, lower.location = jaw, (0, -.103, -.043)
     shape('Mouth', (0, -.126, -.007), (.135, .202, .032), paint('692444'), jaw)
-    # Each of the seven coos in tide_score.py has two short notes.
-    for t in [1.16, 15.72, 23.52, 29.74, 32.10, 46.72, 59.18]:
+    # Match the two short notes of each coo.
+    for t in COOS:
         for dt, angle in [(-.03, 0), (.055, .34), (.137, .12), (.22, .28), (.31, 0)]:
             pose(jaw, t+dt, rotation_euler=(angle, 0, 0))
 
@@ -235,10 +236,7 @@ def animate_pip(rig, t):
     tuck = ramp(5.04, 5.44)*ramp(55.5, 54.92)
     flight = ramp(4.92, 5.17)*ramp(55.58, 55.08)
     # Keep gliding beats between the bursts of six-frame wing strokes.
-    phase = tau*2*t+.24*sin(t*3)
-    glide = sum(max(0, 1-abs(t-at)/span)
-                for at, span in [(8, .68), (13, 1), (20, .66), (31, 1.14), (42, 2),
-                                 (47, 1.1), (50, 1.45), (53, .76)])
+    phase, glide = wing_motion(t)
     # Lift follows the downstroke. Keep the breast relatively solid in flight.
     squash = sum(a*max(0, 1-abs(t-at)/.28) for at, a in [
         (4.83, -.19), (5.08, .082), (55.83, -.17), (56.17, .045)])
